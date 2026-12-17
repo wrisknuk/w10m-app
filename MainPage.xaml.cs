@@ -54,7 +54,8 @@ namespace StoreApp
 
     public sealed partial class MainPage : Page
     {
-        private const string StoreJsonUrl = "https://raw.githubusercontent.com/wrisknuk/wrisknuk_store/refs/heads/main/store.json";
+        private const string StoreJsonUrl = "https://raw.githubusercontent.com/wrisknuk/wrisknuk_store/main/store.json";
+
         private readonly List<StoreCategory> _categories = new List<StoreCategory>();
         private readonly List<StoreItem> _allItems = new List<StoreItem>();
         private bool _updatingFilter;
@@ -78,12 +79,12 @@ namespace StoreApp
         private async Task LoadCatalogAsync()
         {
             StatusText.Text = "Обновление store.json...";
-
             try
             {
                 using (HttpClient client = new HttpClient())
                 {
-                    string storeRaw = await client.GetStringAsync(BuildNoCacheUri(StoreJsonUrl));
+                    Uri storeUri = new Uri(StoreJsonUrl + "?t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                    string storeRaw = await client.GetStringAsync(storeUri);
                     JsonObject storeObj = JsonObject.Parse(storeRaw);
 
                     _categories.Clear();
@@ -96,7 +97,6 @@ namespace StoreApp
                             {
                                 continue;
                             }
-
                             JsonObject catObj = entry.GetObject();
                             _categories.Add(new StoreCategory
                             {
@@ -105,7 +105,6 @@ namespace StoreApp
                             });
                         }
                     }
-
                     if (_categories.Count == 0)
                     {
                         _categories.Add(new StoreCategory { Id = "all", Name = "Все" });
@@ -121,7 +120,6 @@ namespace StoreApp
                             {
                                 continue;
                             }
-
                             JsonObject itemObj = entry.GetObject();
                             _allItems.Add(new StoreItem
                             {
@@ -154,12 +152,10 @@ namespace StoreApp
             try
             {
                 StoreCategory previous = CategoryFilterBox.SelectedItem as StoreCategory;
-                string previousId = previous?.Id;
-
+                string previousId = previous != null ? previous.Id : null;
                 CategoryFilterBox.ItemsSource = _categories.ToList();
                 StoreCategory match = _categories.FirstOrDefault(
                     c => string.Equals(c.Id, previousId, StringComparison.OrdinalIgnoreCase));
-
                 CategoryFilterBox.SelectedItem = match ?? _categories[0];
             }
             finally
@@ -174,7 +170,6 @@ namespace StoreApp
             {
                 return;
             }
-
             ApplyFilter();
         }
 
@@ -196,7 +191,7 @@ namespace StoreApp
         private async void DownloadButton_Click(object sender, RoutedEventArgs e)
         {
             Button button = sender as Button;
-            StoreItem item = button?.Tag as StoreItem;
+            StoreItem item = button != null ? button.Tag as StoreItem : null;
             if (item == null || string.IsNullOrWhiteSpace(item.DownloadUrl))
             {
                 StatusText.Text = "Для этой записи не указана ссылка downloadUrl.";
@@ -205,7 +200,6 @@ namespace StoreApp
 
             button.IsEnabled = false;
             StatusText.Text = "Скачивание: " + item.Name + "...";
-
             try
             {
                 Uri packageUri = new Uri(item.DownloadUrl);
@@ -244,19 +238,12 @@ namespace StoreApp
             }
         }
 
-        private static Uri BuildNoCacheUri(string url)
-        {
-            string separator = url.Contains("?") ? "&" : "?";
-            return new Uri(url + separator + "t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        }
-
         private static string GetJsonString(JsonObject obj, string key, string fallback)
         {
             if (obj.ContainsKey(key) && obj[key].ValueType == JsonValueType.String)
             {
                 return obj.GetNamedString(key);
             }
-
             return fallback;
         }
     }
