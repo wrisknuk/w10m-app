@@ -30,14 +30,23 @@ jobs:
           }
           $sdk = Find-Sdk
           if (-not $sdk) {
-            Write-Host "Подходящий SDK не найден, скачиваю и ставлю 10.0.22621 напрямую..."
-            Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2200702" -OutFile "winsdksetup.exe"
-            $proc = Start-Process -FilePath "winsdksetup.exe" -ArgumentList "/features", "+", "/q", "/norestart" -Wait -PassThru
-            Write-Host "Код выхода установщика SDK: $($proc.ExitCode)"
+            Write-Host "Подходящий SDK не найден, ставлю через Chocolatey (windows-sdk-10.1 = SDK 10.0.22000)..."
+            choco install windows-sdk-10.1 --no-progress -y
             $sdk = Find-Sdk
           }
           if (-not $sdk) {
-            throw "SDK 10.0.22621.0 или ниже не найден даже после установки (код выхода установщика см. выше)"
+            Write-Host "Chocolatey не помог, пробую прямую загрузку установщика SDK 22621..."
+            Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2200702" -UserAgent "W10MSDK" -OutFile "winsdksetup.exe"
+            $len = (Get-Item "winsdksetup.exe").Length
+            Write-Host "Размер скачанного файла: $len байт"
+            if ($len -gt 1000000) {
+              $proc = Start-Process -FilePath "winsdksetup.exe" -ArgumentList "/features", "+", "/q", "/norestart" -Wait -PassThru
+              Write-Host "Код выхода установщика SDK: $($proc.ExitCode)"
+              $sdk = Find-Sdk
+            }
+          }
+          if (-not $sdk) {
+            throw "SDK 10.0.22621.0 или ниже не найден после всех попыток установки"
           }
           Write-Host "Использую SDK: $sdk"
           echo "version=$sdk" >> $env:GITHUB_OUTPUT
