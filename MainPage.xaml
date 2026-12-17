@@ -1,0 +1,98 @@
+<Page
+    x:Class="StoreApp.MainPage"
+    xmlns="http://microsoft.com"
+    xmlns:x="http://microsoft.com"
+    Background="#121212">
+
+    <Grid Padding="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                x:Name="HeaderText"
+                Text="WriskNuk Store"
+                FontSize="22"
+                FontWeight="SemiBold"
+                Foreground="White"
+                VerticalAlignment="Center" />
+            <Button
+                Grid.Column="1"
+                Content="Обновить"
+                Click="RefreshButton_Click" />
+        </Grid>
+
+        <ComboBox
+            x:Name="CategoryFilterBox"
+            Grid.Row="1"
+            DisplayMemberPath="Name"
+            HorizontalAlignment="Stretch"
+            Margin="0,0,0,8"
+            SelectionChanged="CategoryFilterBox_SelectionChanged" />
+
+        <TextBlock
+            x:Name="StatusText"
+            Grid.Row="2"
+            Text="Загрузка каталога..."
+            FontSize="12"
+            Foreground="#BBBBBB"
+            TextWrapping="Wrap"
+            Margin="0,0,0,8" />
+
+        <ListView
+            x:Name="AppsList"
+            Grid.Row="3"
+            SelectionMode="None">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="0,0,0,10" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="#1F1F1F" CornerRadius="6" Padding="12">
+                        <StackPanel>
+                            <TextBlock
+                                Text="{Binding Name}"
+                                FontSize="17"
+                                FontWeight="SemiBold"
+                                Foreground="White"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                Text="{Binding MetaLine}"
+                                FontSize="12"
+                                Foreground="#4FC3F7"
+                                Margin="0,2,0,4" />
+                            <TextBlock
+                                Text="{Binding Desc}"
+                                FontSize="13"
+                                Foreground="#DDDDDD"
+                                TextWrapping="Wrap"
+                                Margin="0,0,0,4" />
+                            <TextBlock
+                                Text="{Binding Method}"
+                                FontSize="11"
+                                Foreground="#AAAAAA"
+                                TextWrapping="Wrap"
+                                Margin="0,0,0,8" />
+                            <Button
+                                Content="Скачать"
+                                Tag="{Binding}"
+                                Click="DownloadButton_Click"
+                                HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>
