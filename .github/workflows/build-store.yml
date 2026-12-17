@@ -22,11 +22,15 @@ jobs:
         id: sdk
         shell: pwsh
         run: |
-          $latestSdk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Include" -Directory |
-            Where-Object { $_.Name -match '^10\.0\.\d+\.0$' } |
+          $sdk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Include" -Directory |
+            Where-Object { $_.Name -match '^10\.0\.(\d+)\.0$' -and [int]$Matches[1] -le 22621 } |
             Sort-Object { [version]$_.Name } -Descending |
             Select-Object -First 1 -ExpandProperty Name
-          echo "version=$latestSdk" >> $env:GITHUB_OUTPUT
+          if (-not $sdk) {
+            throw "Подходящий SDK (10.0.22621.0 или ниже) не найден на раннере"
+          }
+          Write-Host "Использую SDK: $sdk"
+          echo "version=$sdk" >> $env:GITHUB_OUTPUT
 
       - name: Restore NuGet packages
         shell: pwsh
