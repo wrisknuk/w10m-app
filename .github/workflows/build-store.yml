@@ -1,8 +1,65 @@
+name: Build Native W10M Store
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-arm:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: nuget/setup-nuget@v2
+
+      - name: Detect installed Windows 10 SDK version
+        id: sdk
+        shell: pwsh
+        run: |
+          $latestSdk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Include" -Directory |
+            Where-Object { $_.Name -match '^10\.0\.\d+\.0$' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            Select-Object -First 1 -ExpandProperty Name
+          echo "version=$latestSdk" >> $env:GITHUB_OUTPUT
+
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: nuget restore StoreApp.csproj
+
       - name: Build UWP ARM Release
         shell: pwsh
         run: |
-          msbuild StoreApp.csproj /p:Configuration=Release /p:Platform=ARM /p:TargetPlatformVersion=${{ steps.sdk.outputs.version }} /p:TargetPlatformMinVersion=10.0.14393.0 /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:GenerateAppxPackageOnBuild=true /p:AppxPackageSigningEnabled=false /v:m /flp:"logfile=build.log;verbosity=normal"
+          msbuild StoreApp.csproj /p:Configuration=Release /p:Platform=ARM /p:TargetPlatformVersion=${{ steps.sdk.outputs.version }} /p:TargetPlatformMinVersion=10.0.14393.0 /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:GenerateAppxPackageOnBuild=true /p:AppxPackageSigningEnabled=false /p:AppxPackageDir="${{ github.workspace }}\AppPackages\\" /v:m /flp:"logfile=build.log;verbosity=normal"
           Get-Content build.log | Select-String -Pattern "error|MSB[0-9]+" | ForEach-Object { Write-Host $_ }
+
+      - name: Sign generated APPX
+        shell: pwsh
+        run: |
+          $sdkBin = "C:\Program Files (x86)\Windows Kits\10\bin\${{ steps.sdk.outputs.version }}\x64"
+          $appx = Get-ChildItem -Path "AppPackages" -Filter "*.appx" -Recurse |
+            Where-Object { $_.FullName -notmatch 'Dependencies' } |
+            Select-Object -First 1 -ExpandProperty FullName
+          $pfxPass = ConvertTo-SecureString -String "123456" -Force -AsPlainText
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=StoreDev" -KeyUsage DigitalSignature -FriendlyName "StoreAppW10M" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          Export-PfxCertificate -Cert $cert -FilePath "store.pfx" -Password $pfxPass | Out-Null
+          Export-Certificate -Cert $cert -FilePath "store.cer" | Out-Null
+          & "$sdkBin\signtool.exe" sign /fd SHA256 /a /f "store.pfx" /p "123456" "$appx"
+          Copy-Item "$appx" -Destination "StoreApp_ARM.appx" -Force
+
+      - name: Upload APPX, certificate and dependencies
+        uses: actions/upload-artifact@v4
+        with:
+          name: StoreApp-W10M-ARM
+          path: |
+            StoreApp_ARM.appx
+            store.cer
+            AppPackages/**/Dependencies/ARM/*.appx
 
       - name: Upload build log
         if: always()
